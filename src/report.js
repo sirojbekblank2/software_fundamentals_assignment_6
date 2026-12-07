@@ -1,3 +1,4 @@
+
 import { formatAge, hoursSince } from "./format.js";
 import { isOverdueFor } from "./week.js";
 import {
@@ -7,7 +8,29 @@ import {
   PRIORITY_RANK,
 } from "./policy.js";
 
-function countRequests(requests, nowText) {
+function isHighPriority(request, ageInHours) {
+  return request.impact === "high"
+    || ageInHours >= PRIORITY_THRESHOLDS.high;
+}
+
+function isMediumPriority(request, ageInHours) {
+  return request.impact === "medium"
+    || ageInHours >= PRIORITY_THRESHOLDS.medium;
+}
+
+function getPriority(request, ageInHours) {
+  if (isHighPriority(request, ageInHours)) {
+    return "HIGH";
+  }
+
+  if (isMediumPriority(request, ageInHours)) {
+    return "MEDIUM";
+  }
+
+  return "LOW";
+}
+
+function countRequests(requests, reportDateTime) {
   const counts = {
     total: requests.length,
     open: 0,
@@ -19,21 +42,21 @@ function countRequests(requests, nowText) {
   };
 
   for (const request of requests) {
-    const age = hoursSince(request.createdAt, nowText);
+    const ageInHours = hoursSince(request.createdAt, reportDateTime);
 
-    if (Number.isNaN(age)) {
+    if (Number.isNaN(ageInHours)) {
       throw new Error(`Invalid date in request ${request.id}`);
     }
 
     if (Object.hasOwn(STATUS_SORT_RANK, request.status)) {
-      const countKey = request.status === "in-progress"
+      const statusCountKey = request.status === "in-progress"
         ? "inProgress"
         : request.status;
 
-      counts[countKey] += 1;
+      counts[statusCountKey] += 1;
     }
 
-    if (isOverdueFor(request.createdAt, nowText, request.status)) {
+    if (isOverdueFor(request.createdAt, reportDateTime, request.status)) {
       counts.overdue += 1;
     }
   }
@@ -41,34 +64,18 @@ function countRequests(requests, nowText) {
   return counts;
 }
 
-function getPriority(request, age) {
-  if (request.impact === "high") {
-    return "HIGH";
-  }
-  if (age >= PRIORITY_THRESHOLDS.high) {
-    return "HIGH";
-  }
-  if (
-    request.impact === "medium"
-    || age >= PRIORITY_THRESHOLDS.medium
-  ) {
-    return "MEDIUM";
-  }
-  return "LOW";
-}
-
-function buildReportItems(requests, nowText) {
+function buildReportItems(requests, reportDateTime) {
   const reportItems = [];
 
   for (const request of requests) {
-    const age = hoursSince(request.createdAt, nowText);
-    const priority = getPriority(request, age);
+    const ageInHours = hoursSince(request.createdAt, reportDateTime);
+    const priority = getPriority(request, ageInHours);
 
     reportItems.push({
       id: request.id,
       priority,
       priorityRank: PRIORITY_RANK[priority],
-      age,
+      ageInHours,
       status: request.status,
       title: request.title,
     });
@@ -82,9 +89,11 @@ function sortReportItems(reportItems) {
     if (left.priorityRank !== right.priorityRank) {
       return right.priorityRank - left.priorityRank;
     }
-    if (left.age !== right.age) {
-      return right.age - left.age;
+
+    if (left.ageInHours !== right.ageInHours) {
+      return right.ageInHours - left.ageInHours;
     }
+
     return STATUS_SORT_RANK[left.status] - STATUS_SORT_RANK[right.status];
   });
 }
@@ -94,7 +103,7 @@ function formatReportItems(reportItems) {
     item.id,
     item.priority,
     STATUS_LABELS[item.status] ?? "Open",
-    formatAge(item.age),
+    formatAge(item.ageInHours),
     item.title,
   ].join(" | "));
 }
@@ -116,13 +125,13 @@ function formatReport(counts, reportItems) {
   return reportLines.join("\n");
 }
 
-export function buildMaintenanceReport(requests, nowText) {
+export function buildMaintenanceReport(requests, reportDateTime) {
   if (!Array.isArray(requests)) {
     throw new TypeError("requests must be an array");
   }
 
-  const counts = countRequests(requests, nowText);
-  const reportItems = buildReportItems(requests, nowText);
+  const counts = countRequests(requests, reportDateTime);
+  const reportItems = buildReportItems(requests, reportDateTime);
 
   sortReportItems(reportItems);
 
