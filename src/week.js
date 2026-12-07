@@ -1,5 +1,5 @@
-
 import { hoursBetween } from "./format.js";
+import { OVERDUE_AFTER_HOURS } from "./policy.js";
 
 export function isOverdueFor(createdAt, nowText, status) {
   if (status === "done") {
@@ -12,5 +12,5 @@ export function isOverdueFor(createdAt, nowText, status) {
     return false;
   }
 
-  return elapsedHours >= 24;
+  return elapsedHours >= OVERDUE_AFTER_HOURS;
 }

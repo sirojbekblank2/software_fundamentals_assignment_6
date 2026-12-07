@@ -1,30 +1,11 @@
-
 import { formatAge, hoursSince } from "./format.js";
 import { isOverdueFor } from "./week.js";
-
-const statusRank = {
-  open: 1,
-  "in-progress": 2,
-  blocked: 3,
-  review: 4,
-  done: 5,
-};
-
-function statusLabel(status) {
-  if (status === "in-progress") {
-    return "In progress";
-  }
-  if (status === "blocked") {
-    return "Blocked";
-  }
-  if (status === "review") {
-    return "Review";
-  }
-  if (status === "done") {
-    return "Done";
-  }
-  return "Open";
-}
+import {
+  STATUS_SORT_RANK,
+  STATUS_LABELS,
+  PRIORITY_THRESHOLDS,
+  PRIORITY_RANK,
+} from "./policy.js";
 
 function countRequests(requests, nowText) {
   const counts = {
@@ -44,7 +25,7 @@ function countRequests(requests, nowText) {
       throw new Error(`Invalid date in request ${request.id}`);
     }
 
-    if (Object.hasOwn(statusRank, request.status)) {
+    if (Object.hasOwn(STATUS_SORT_RANK, request.status)) {
       const countKey = request.status === "in-progress"
         ? "inProgress"
         : request.status;
@@ -64,10 +45,13 @@ function getPriority(request, age) {
   if (request.impact === "high") {
     return "HIGH";
   }
-  if (age >= 72) {
+  if (age >= PRIORITY_THRESHOLDS.high) {
     return "HIGH";
   }
-  if (request.impact === "medium" || age >= 24) {
+  if (
+    request.impact === "medium"
+    || age >= PRIORITY_THRESHOLDS.medium
+  ) {
     return "MEDIUM";
   }
   return "LOW";
@@ -83,7 +67,7 @@ function buildReportItems(requests, nowText) {
     reportItems.push({
       id: request.id,
       priority,
-      priorityRank: priority === "HIGH" ? 3 : priority === "MEDIUM" ? 2 : 1,
+      priorityRank: PRIORITY_RANK[priority],
       age,
       status: request.status,
       title: request.title,
@@ -101,7 +85,7 @@ function sortReportItems(reportItems) {
     if (left.age !== right.age) {
       return right.age - left.age;
     }
-    return statusRank[left.status] - statusRank[right.status];
+    return STATUS_SORT_RANK[left.status] - STATUS_SORT_RANK[right.status];
   });
 }
 
@@ -109,7 +93,7 @@ function formatReportItems(reportItems) {
   return reportItems.map((item) => [
     item.id,
     item.priority,
-    statusLabel(item.status),
+    STATUS_LABELS[item.status] ?? "Open",
     formatAge(item.age),
     item.title,
   ].join(" | "));
