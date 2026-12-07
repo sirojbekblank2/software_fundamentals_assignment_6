@@ -1,14 +1,16 @@
+
+import { hoursBetween } from "./format.js";
+
 export function isOverdueFor(createdAt, nowText, status) {
   if (status === "done") {
     return false;
   }
 
-  const a = new Date(createdAt);
-  const b = new Date(nowText);
+  const elapsedHours = hoursBetween(createdAt, nowText);
 
-  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) {
+  if (Number.isNaN(elapsedHours)) {
     return false;
   }
 
-  return (b.getTime() - a.getTime()) / 3600000 >= 24;
+  return elapsedHours >= 24;
 }
